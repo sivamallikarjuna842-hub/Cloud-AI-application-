@@ -79,4 +79,5 @@ export async function disconnectRedis(): Promise<void> {
   }
 }
 
-export default redisClient;
+// Export getter function instead of potentially uninitialized client
+export { getRedisClient as default };

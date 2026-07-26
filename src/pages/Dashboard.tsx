@@ -1,9 +1,11 @@
 import { Users, FileText, MessageSquare, TrendingUp, Clock, Zap } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import StatCard from '../components/StatCard';
 import { useAuthStore } from '../store/authStore';
 
 export default function Dashboard() {
   const { user } = useAuthStore();
+  const navigate = useNavigate();
 
   const stats: Array<{label: string; value: string; icon: typeof Users; color: 'violet' | 'emerald' | 'blue' | 'rose'}> = [
     { label: 'Team Members', value: '12', icon: Users, color: 'violet' },
@@ -105,17 +107,26 @@ export default function Dashboard() {
 
       {/* Quick Actions */}
       <div className="grid gap-4 md:grid-cols-3">
-        <button className="rounded-lg border border-slate-700 bg-slate-800/40 backdrop-blur-sm p-4 text-left hover:bg-slate-800/60 transition-colors">
+        <button
+          onClick={() => navigate('/projects')}
+          className="rounded-lg border border-slate-700 bg-slate-800/40 backdrop-blur-sm p-4 text-left hover:bg-slate-800/60 transition-colors"
+        >
           <TrendingUp className="mb-2 h-6 w-6 text-violet-400" />
           <p className="font-semibold text-white">Start New Project</p>
           <p className="text-sm text-slate-400">Create and manage new projects</p>
         </button>
-        <button className="rounded-lg border border-slate-700 bg-slate-800/40 backdrop-blur-sm p-4 text-left hover:bg-slate-800/60 transition-colors">
+        <button
+          onClick={() => navigate('/chat')}
+          className="rounded-lg border border-slate-700 bg-slate-800/40 backdrop-blur-sm p-4 text-left hover:bg-slate-800/60 transition-colors"
+        >
           <MessageSquare className="mb-2 h-6 w-6 text-emerald-400" />
           <p className="font-semibold text-white">AI Chat Assistant</p>
           <p className="text-sm text-slate-400">Get instant AI-powered help</p>
         </button>
-        <button className="rounded-lg border border-slate-700 bg-slate-800/40 backdrop-blur-sm p-4 text-left hover:bg-slate-800/60 transition-colors">
+        <button
+          onClick={() => navigate('/team')}
+          className="rounded-lg border border-slate-700 bg-slate-800/40 backdrop-blur-sm p-4 text-left hover:bg-slate-800/60 transition-colors"
+        >
           <Users className="mb-2 h-6 w-6 text-blue-400" />
           <p className="font-semibold text-white">Invite Team Members</p>
           <p className="text-sm text-slate-400">Collaborate with your team</p>

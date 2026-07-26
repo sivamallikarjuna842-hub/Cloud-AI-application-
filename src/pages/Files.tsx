@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Upload, Download, Share2, FolderOpen, File, MoreVertical } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Upload, Download, Share2, FolderOpen, File, MoreVertical, X, CheckCircle } from 'lucide-react';
 
 interface FileItem {
   id: number;
@@ -21,10 +21,85 @@ export default function Files() {
   ]);
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const [uploadComplete, setUploadComplete] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const filteredFiles = files.filter((f) => f.name.toLowerCase().includes(searchTerm.toLowerCase()));
 
   const handleDelete = (id: number) => {
     setFiles(files.filter((f) => f.id !== id));
+  };
+
+  const handleUploadClick = () => {
+    setShowUploadModal(true);
+    setUploadProgress(0);
+    setUploadComplete(false);
+    setSelectedFiles([]);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setSelectedFiles(Array.from(e.target.files));
+    }
+  };
+
+  const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const getFileType = (name: string): string => {
+    const ext = name.split('.').pop()?.toLowerCase();
+    const typeMap: Record<string, string> = {
+      pdf: 'PDF', doc: 'Word', docx: 'Word', xls: 'Excel', xlsx: 'Excel',
+      ppt: 'PowerPoint', pptx: 'PowerPoint', zip: 'Archive', rar: 'Archive',
+      png: 'Image', jpg: 'Image', jpeg: 'Image', gif: 'Image', svg: 'Image',
+      mp4: 'Video', mov: 'Video', mp3: 'Audio', wav: 'Audio',
+    };
+    return typeMap[ext || ''] || 'File';
+  };
+
+  const handleUpload = () => {
+    if (selectedFiles.length === 0) return;
+    setUploading(true);
+    setUploadProgress(0);
+
+    // Simulate upload progress
+    let progress = 0;
+    const interval = setInterval(() => {
+      progress += Math.random() * 25;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(interval);
+        setUploadProgress(100);
+        setUploading(false);
+        setUploadComplete(true);
+
+        // Add files to the list
+        const newFiles: FileItem[] = selectedFiles.map((file, index) => ({
+          id: Date.now() + index,
+          name: file.name,
+          type: getFileType(file.name),
+          size: formatFileSize(file.size),
+          modified: 'Just now',
+          owner: 'You',
+          shared: false,
+        }));
+        setFiles((prev) => [...newFiles, ...prev]);
+
+        // Close modal after a short delay
+        setTimeout(() => {
+          setShowUploadModal(false);
+          setSelectedFiles([]);
+        }, 1500);
+      } else {
+        setUploadProgress(Math.round(progress));
+      }
+    }, 300);
   };
 
   const getFileIcon = () => {
@@ -38,7 +113,10 @@ export default function Files() {
           <h1 className="text-3xl font-bold text-white">File Storage</h1>
           <p className="mt-2 text-slate-400">Manage and share your team files</p>
         </div>
-        <button className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-500 to-indigo-600 px-4 py-3 font-medium text-white hover:from-violet-600 hover:to-indigo-700">
+        <button
+          onClick={handleUploadClick}
+          className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-500 to-indigo-600 px-4 py-3 font-medium text-white hover:from-violet-600 hover:to-indigo-700"
+        >
           <Upload className="h-5 w-5" />
           Upload File
         </button>
@@ -148,6 +226,98 @@ export default function Files() {
           </table>
         </div>
       </div>
+
+      {/* Upload Modal */}
+      {showUploadModal && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm z-50">
+          <div className="rounded-xl border border-slate-700 bg-slate-800 p-6 w-full max-w-md">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-white">Upload Files</h2>
+              <button
+                onClick={() => setShowUploadModal(false)}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-700/50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {!uploadComplete ? (
+              <div className="space-y-4">
+                {/* File Drop Zone */}
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  className="cursor-pointer rounded-lg border-2 border-dashed border-slate-600 bg-slate-800/50 p-8 text-center hover:border-violet-500/50 transition-colors"
+                >
+                  <Upload className="mx-auto h-10 w-10 text-slate-400 mb-3" />
+                  <p className="text-sm font-medium text-slate-200">
+                    Click to select files
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    PDF, Word, Excel, Images, and more
+                  </p>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    onChange={handleFileSelect}
+                    className="hidden"
+                  />
+                </div>
+
+                {/* Selected Files */}
+                {selectedFiles.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium text-slate-300">
+                      {selectedFiles.length} file(s) selected
+                    </p>
+                    <div className="max-h-32 overflow-y-auto space-y-1">
+                      {selectedFiles.map((file, i) => (
+                        <div key={i} className="flex items-center justify-between rounded-lg bg-slate-700/50 px-3 py-2">
+                          <span className="text-sm text-slate-200 truncate mr-2">{file.name}</span>
+                          <span className="text-xs text-slate-400 flex-shrink-0">{formatFileSize(file.size)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Progress Bar */}
+                {uploading && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-slate-400">Uploading...</span>
+                      <span className="text-xs font-bold text-violet-400">{uploadProgress}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-700/50 overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-violet-500 to-indigo-600 transition-all duration-300"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Upload Button */}
+                <button
+                  onClick={handleUpload}
+                  disabled={selectedFiles.length === 0 || uploading}
+                  className="w-full rounded-lg bg-gradient-to-r from-violet-500 to-indigo-600 px-4 py-3 font-medium text-white hover:from-violet-600 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {uploading ? 'Uploading...' : 'Upload Files'}
+                </button>
+              </div>
+            ) : (
+              <div className="py-8 text-center">
+                <CheckCircle className="mx-auto h-12 w-12 text-emerald-400 mb-3" />
+                <p className="text-lg font-semibold text-white">Upload Complete!</p>
+                <p className="mt-1 text-sm text-slate-400">
+                  {selectedFiles.length} file(s) uploaded successfully
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Briefcase, Plus, Calendar, Users, MoreVertical } from 'lucide-react';
+import { Briefcase, Plus, Calendar, Users, MoreVertical, X } from 'lucide-react';
 
 interface Project {
   id: number;
@@ -12,8 +12,16 @@ interface Project {
   color: string;
 }
 
+const projectColors = [
+  'from-violet-500 to-indigo-600',
+  'from-emerald-500 to-teal-600',
+  'from-blue-500 to-cyan-600',
+  'from-rose-500 to-pink-600',
+  'from-orange-500 to-amber-600',
+];
+
 export default function Projects() {
-  const [projects] = useState<Project[]>([
+  const [projects, setProjects] = useState<Project[]>([
     {
       id: 1,
       name: 'Mobile App Redesign',
@@ -79,6 +87,32 @@ export default function Projects() {
     }
   };
 
+  // New Project Modal
+  const [showNewProjectModal, setShowNewProjectModal] = useState(false);
+  const [newProject, setNewProject] = useState({
+    name: '',
+    description: '',
+    dueDate: '',
+    team: 1,
+  });
+
+  const handleCreateProject = () => {
+    if (!newProject.name || !newProject.description) return;
+    const project: Project = {
+      id: Date.now(),
+      name: newProject.name,
+      description: newProject.description,
+      status: 'active',
+      progress: 0,
+      team: newProject.team,
+      dueDate: newProject.dueDate || new Date().toISOString().split('T')[0],
+      color: projectColors[projects.length % projectColors.length],
+    };
+    setProjects([project, ...projects]);
+    setShowNewProjectModal(false);
+    setNewProject({ name: '', description: '', dueDate: '', team: 1 });
+  };
+
   return (
     <div className="space-y-6 p-6">
       <div className="flex items-center justify-between">
@@ -86,7 +120,10 @@ export default function Projects() {
           <h1 className="text-3xl font-bold text-white">Projects</h1>
           <p className="mt-2 text-slate-400">Manage and track all your projects</p>
         </div>
-        <button className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-500 to-indigo-600 px-4 py-3 font-medium text-white hover:from-violet-600 hover:to-indigo-700">
+        <button
+          onClick={() => setShowNewProjectModal(true)}
+          className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-500 to-indigo-600 px-4 py-3 font-medium text-white hover:from-violet-600 hover:to-indigo-700"
+        >
           <Plus className="h-5 w-5" />
           New Project
         </button>
@@ -174,6 +211,85 @@ export default function Projects() {
           </div>
         ))}
       </div>
+
+      {/* New Project Modal */}
+      {showNewProjectModal && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm z-50">
+          <div className="rounded-xl border border-slate-700 bg-slate-800 p-6 w-full max-w-md">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-white">Create New Project</h2>
+              <button
+                onClick={() => setShowNewProjectModal(false)}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-700/50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-slate-300">Project Name</label>
+                <input
+                  type="text"
+                  value={newProject.name}
+                  onChange={(e) => setNewProject({ ...newProject, name: e.target.value })}
+                  placeholder="e.g., Website Redesign"
+                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800/50 px-4 py-2 text-white placeholder-slate-500 focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-slate-300">Description</label>
+                <textarea
+                  value={newProject.description}
+                  onChange={(e) => setNewProject({ ...newProject, description: e.target.value })}
+                  placeholder="Describe the project..."
+                  rows={3}
+                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800/50 px-4 py-2 text-white placeholder-slate-500 focus:border-violet-500 focus:outline-none resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-slate-300">Due Date</label>
+                  <input
+                    type="date"
+                    value={newProject.dueDate}
+                    onChange={(e) => setNewProject({ ...newProject, dueDate: e.target.value })}
+                    className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800/50 px-4 py-2 text-white focus:border-violet-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-slate-300">Team Size</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={newProject.team}
+                    onChange={(e) => setNewProject({ ...newProject, team: parseInt(e.target.value) || 1 })}
+                    className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800/50 px-4 py-2 text-white focus:border-violet-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={() => setShowNewProjectModal(false)}
+                  className="flex-1 rounded-lg border border-slate-700 bg-slate-800/40 px-4 py-2 font-medium text-slate-300 hover:bg-slate-800/60"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCreateProject}
+                  disabled={!newProject.name || !newProject.description}
+                  className="flex-1 rounded-lg bg-gradient-to-r from-violet-500 to-indigo-600 px-4 py-2 font-medium text-white hover:from-violet-600 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Create Project
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

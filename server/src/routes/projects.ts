@@ -6,6 +6,59 @@ import mongoose from 'mongoose';
 
 export const projectsRouter = express.Router();
 
+// Get project statistics (MUST be before /:projectId to avoid route conflict)
+projectsRouter.get(
+  '/stats/summary',
+  authenticate,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const userId = new mongoose.Types.ObjectId(req.userId);
+
+    const stats = await Project.aggregate([
+      {
+        $match: {
+          $or: [
+            { createdBy: userId },
+            { 'members.userId': userId },
+          ],
+        },
+      },
+      {
+        $facet: {
+          total: [{ $count: 'count' }],
+          byStatus: [
+            { $group: { _id: '$status', count: { $sum: 1 } } },
+          ],
+          avgProgress: [
+            { $group: { _id: null, avg: { $avg: '$progress' } } },
+          ],
+          recentProjects: [
+            { $sort: { createdAt: -1 } },
+            { $limit: 5 },
+            {
+              $project: {
+                name: 1,
+                status: 1,
+                progress: 1,
+                createdAt: 1,
+              },
+            },
+          ],
+        },
+      },
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        totalProjects: stats[0].total[0]?.count || 0,
+        byStatus: stats[0].byStatus,
+        avgProgress: Math.round(stats[0].avgProgress[0]?.avg || 0),
+        recentProjects: stats[0].recentProjects,
+      },
+    });
+  })
+);
+
 // Get all projects
 projectsRouter.get(
   '/',
@@ -262,55 +315,4 @@ projectsRouter.post(
   })
 );
 
-// Get project statistics
-projectsRouter.get(
-  '/stats/summary',
-  authenticate,
-  asyncHandler(async (req: AuthRequest, res) => {
-    const userId = new mongoose.Types.ObjectId(req.userId);
-
-    const stats = await Project.aggregate([
-      {
-        $match: {
-          $or: [
-            { createdBy: userId },
-            { 'members.userId': userId },
-          ],
-        },
-      },
-      {
-        $facet: {
-          total: [{ $count: 'count' }],
-          byStatus: [
-            { $group: { _id: '$status', count: { $sum: 1 } } },
-          ],
-          avgProgress: [
-            { $group: { _id: null, avg: { $avg: '$progress' } } },
-          ],
-          recentProjects: [
-            { $sort: { createdAt: -1 } },
-            { $limit: 5 },
-            {
-              $project: {
-                name: 1,
-                status: 1,
-                progress: 1,
-                createdAt: 1,
-              },
-            },
-          ],
-        },
-      },
-    ]);
-
-    res.json({
-      success: true,
-      data: {
-        totalProjects: stats[0].total[0]?.count || 0,
-        byStatus: stats[0].byStatus,
-        avgProgress: Math.round(stats[0].avgProgress[0]?.avg || 0),
-        recentProjects: stats[0].recentProjects,
-      },
-    });
-  })
-);
+// Get project statistics route moved to top (before /:projectId) to avoid route conflict

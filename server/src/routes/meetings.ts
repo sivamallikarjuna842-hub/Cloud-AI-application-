@@ -7,6 +7,59 @@ import { v4 as uuidv4 } from 'uuid';
 
 export const meetingsRouter = express.Router();
 
+// Get meeting statistics (MUST be before /:meetingId to avoid route conflict)
+meetingsRouter.get(
+  '/stats/summary',
+  authenticate,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const userId = new mongoose.Types.ObjectId(req.userId);
+
+    const stats = await Meeting.aggregate([
+      {
+        $match: {
+          $or: [
+            { organizer: userId },
+            { 'participants.userId': userId },
+          ],
+        },
+      },
+      {
+        $facet: {
+          total: [{ $count: 'count' }],
+          byStatus: [
+            { $group: { _id: '$status', count: { $sum: 1 } } },
+          ],
+          avgParticipants: [
+            { $group: { _id: null, avg: { $avg: { $size: '$participants' } } } },
+          ],
+          upcomingMeetings: [
+            { $match: { status: 'scheduled' } },
+            { $sort: { startTime: 1 } },
+            { $limit: 5 },
+            {
+              $project: {
+                title: 1,
+                startTime: 1,
+                organizer: 1,
+              },
+            },
+          ],
+        },
+      },
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        totalMeetings: stats[0].total[0]?.count || 0,
+        byStatus: stats[0].byStatus,
+        avgParticipants: Math.round(stats[0].avgParticipants[0]?.avg || 0),
+        upcomingMeetings: stats[0].upcomingMeetings,
+      },
+    });
+  })
+);
+
 // Get all meetings
 meetingsRouter.get(
   '/',
@@ -227,7 +280,7 @@ meetingsRouter.post(
 
     if (participant) {
       participant.leftAt = new Date();
-      participant.status = 'joined';
+      participant.status = 'left';
     }
 
     // Check if all participants have left
@@ -249,55 +302,4 @@ meetingsRouter.post(
   })
 );
 
-// Get meeting statistics
-meetingsRouter.get(
-  '/stats/summary',
-  authenticate,
-  asyncHandler(async (req: AuthRequest, res) => {
-    const userId = new mongoose.Types.ObjectId(req.userId);
-
-    const stats = await Meeting.aggregate([
-      {
-        $match: {
-          $or: [
-            { organizer: userId },
-            { 'participants.userId': userId },
-          ],
-        },
-      },
-      {
-        $facet: {
-          total: [{ $count: 'count' }],
-          byStatus: [
-            { $group: { _id: '$status', count: { $sum: 1 } } },
-          ],
-          avgParticipants: [
-            { $group: { _id: null, avg: { $avg: { $size: '$participants' } } } },
-          ],
-          upcomingMeetings: [
-            { $match: { status: 'scheduled' } },
-            { $sort: { startTime: 1 } },
-            { $limit: 5 },
-            {
-              $project: {
-                title: 1,
-                startTime: 1,
-                organizer: 1,
-              },
-            },
-          ],
-        },
-      },
-    ]);
-
-    res.json({
-      success: true,
-      data: {
-        totalMeetings: stats[0].total[0]?.count || 0,
-        byStatus: stats[0].byStatus,
-        avgParticipants: Math.round(stats[0].avgParticipants[0]?.avg || 0),
-        upcomingMeetings: stats[0].upcomingMeetings,
-      },
-    });
-  })
-);
+// Get meeting statistics route moved to top (before /:meetingId) to avoid route conflict

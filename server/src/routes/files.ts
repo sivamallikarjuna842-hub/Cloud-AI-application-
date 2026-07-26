@@ -6,6 +6,40 @@ import mongoose from 'mongoose';
 
 export const filesRouter = express.Router();
 
+// Get file statistics (MUST be before /:fileId to avoid route conflict)
+filesRouter.get(
+  '/stats/summary',
+  authenticate,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const userId = new mongoose.Types.ObjectId(req.userId);
+
+    const stats = await File.aggregate([
+      {
+        $match: {
+          $or: [{ uploadedBy: userId }, { 'sharedWith.userId': userId }],
+          isDeleted: false,
+        },
+      },
+      {
+        $facet: {
+          totalFiles: [{ $count: 'count' }],
+          totalSize: [{ $group: { _id: null, size: { $sum: '$size' } } }],
+          byType: [{ $group: { _id: '$type', count: { $sum: 1 } } }],
+        },
+      },
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        totalFiles: stats[0].totalFiles[0]?.count || 0,
+        totalSize: stats[0].totalSize[0]?.size || 0,
+        byType: stats[0].byType,
+      },
+    });
+  })
+);
+
 // Get all files
 filesRouter.get(
   '/',
@@ -239,36 +273,4 @@ filesRouter.post(
   })
 );
 
-// Get file statistics
-filesRouter.get(
-  '/stats/summary',
-  authenticate,
-  asyncHandler(async (req: AuthRequest, res) => {
-    const userId = new mongoose.Types.ObjectId(req.userId);
-
-    const stats = await File.aggregate([
-      {
-        $match: {
-          $or: [{ uploadedBy: userId }, { 'sharedWith.userId': userId }],
-          isDeleted: false,
-        },
-      },
-      {
-        $facet: {
-          totalFiles: [{ $count: 'count' }],
-          totalSize: [{ $group: { _id: null, size: { $sum: '$size' } } }],
-          byType: [{ $group: { _id: '$type', count: { $sum: 1 } } }],
-        },
-      },
-    ]);
-
-    res.json({
-      success: true,
-      data: {
-        totalFiles: stats[0].totalFiles[0]?.count || 0,
-        totalSize: stats[0].totalSize[0]?.size || 0,
-        byType: stats[0].byType,
-      },
-    });
-  })
-);
+// Get file statistics route moved to top (before /:fileId) to avoid route conflict

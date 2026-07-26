@@ -5,6 +5,12 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+// Extend Socket type to include custom properties
+interface AuthenticatedSocket extends Socket {
+  userId?: string;
+  userData?: any;
+}
+
 // Track online users
 const onlineUsers = new Map<string, string>();
 
@@ -35,7 +41,7 @@ export function initializeSocketIO(io: SocketIOServer) {
     }
   });
 
-  io.on('connection', (socket: Socket & { userId?: string; userData?: any }) => {
+  io.on('connection', (socket: AuthenticatedSocket) => {
     console.log(`✅ User connected: ${socket.userId}`);
 
     // Track online user
@@ -220,7 +226,10 @@ export function initializeSocketIO(io: SocketIOServer) {
   setInterval(() => {
     io.sockets.sockets.forEach((socket) => {
       if (socket.connected === false) {
-        onlineUsers.delete(socket.userId);
+        const authSocket = socket as AuthenticatedSocket;
+        if (authSocket.userId) {
+          onlineUsers.delete(authSocket.userId);
+        }
       }
     });
   }, 30000);

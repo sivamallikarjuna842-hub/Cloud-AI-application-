@@ -12,7 +12,7 @@ export interface IMeeting extends Document {
     userId: mongoose.Types.ObjectId;
     joinedAt?: Date;
     leftAt?: Date;
-    status: 'invited' | 'joined' | 'declined';
+    status: 'invited' | 'joined' | 'declined' | 'left';
   }>;
   meetingUrl?: string;
   recordingUrl?: string;
@@ -65,7 +65,7 @@ const meetingSchema = new Schema<IMeeting>(
         leftAt: Date,
         status: {
           type: String,
-          enum: ['invited', 'joined', 'declined'],
+          enum: ['invited', 'joined', 'declined', 'left'],
           default: 'invited',
         },
       },
